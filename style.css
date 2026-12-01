@@ -136,6 +136,17 @@ input::placeholder { color: var(--text-muted); font-weight: 400; font-size: 13px
 .select-wrap select:focus { outline: none; box-shadow: 0 0 0 3px rgba(212, 177, 88, .22); }
 .select-wrap select option, .select-wrap select optgroup { background: var(--espresso-800); color: var(--text-primary); }
 .field .hint { margin-top: -2px; }
+.field > .lbl { margin-bottom: 0; }
+.group-title { margin: 0 0 10px; font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); }
+.knobs + .group-title { margin-top: 20px; }
+.knobs.k4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.seg.full { display: flex; }
+.seg.full button { flex: 1; }
+.knob .row-2.r-13 { grid-template-columns: 84px 1fr; gap: 8px; }
+.to-out { display: flex; flex-direction: column; gap: 16px; margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--line-soft); }
+.to-out .timeline { margin-top: 0; }
+.to-out .cards-3 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); }
+.to-out .card.hero-card { grid-column: auto; }
 
 /* ── Pilihan dasar perhitungan (kartu radio) ── */
 .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 24px; }
@@ -168,7 +179,7 @@ input::placeholder { color: var(--text-muted); font-weight: 400; font-size: 13px
 .knob { display: flex; flex-direction: column; gap: 10px; padding: 18px; border-radius: 20px; background: rgba(36, 23, 16, .35); border: 1px solid var(--line-soft); min-width: 0; }
 .knob-wide { grid-column: span 2; }
 .knob-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.knob-head label { font-size: 13px; font-weight: 500; color: var(--text-secondary); }
+.knob-head label, .knob-head .knob-lbl { font-size: 13px; font-weight: 500; color: var(--text-secondary); }
 .knob-head .gold { font-size: 13px; white-space: nowrap; }
 
 /* ── Garis waktu angsuran ── */
@@ -263,7 +274,9 @@ input::placeholder { color: var(--text-muted); font-weight: 400; font-size: 13px
 /* ── Responsif ── */
 @media (max-width: 1040px) {
   .grid-2 { grid-template-columns: 1fr; gap: 32px; }
-  .knobs { grid-template-columns: 1fr 1fr; }
+  .knobs, .knobs.k4 { grid-template-columns: 1fr 1fr; }
+  .to-out .cards-3 { grid-template-columns: 1fr 1fr; }
+  .to-out .card.hero-card { grid-column: 1 / -1; }
   .knob-wide { grid-column: 1 / -1; }
 }
 @media (max-width: 720px) {
@@ -284,7 +297,8 @@ input::placeholder { color: var(--text-muted); font-weight: 400; font-size: 13px
   .sb-big { font-size: 32px; }
   .sb-stats { padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--line-soft); grid-template-columns: 1fr 1fr; }
   .sb-stat b { font-size: 16px; }
-  .knobs { grid-template-columns: 1fr; }
+  .knobs, .knobs.k4 { grid-template-columns: 1fr; }
+  .to-out .cards-3 { grid-template-columns: 1fr; }
   .knob { padding: 14px; border-radius: 16px; }
   .block { padding: 18px; border-radius: 20px; }
   .cards-3 { grid-template-columns: 1fr; }

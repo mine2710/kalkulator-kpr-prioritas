@@ -185,6 +185,22 @@ function orderedTiers() {
   const t = Object.keys(PROGRAMS);
   return ['Bukan Tier 1', 'Tier 1'].filter(x => t.includes(x)).concat(t.filter(x => x !== 'Bukan Tier 1' && x !== 'Tier 1'));
 }
+// Program yang disembunyikan dari pilihan (KPR Kawan)
+function isHiddenProgram(key, p) { return /kawan/i.test(key) || /kawan/i.test(p.name || ''); }
+function visiblePrograms(tier) {
+  const all = PROGRAMS[tier] || {}, out = {};
+  Object.keys(all).forEach(k => { if (!isHiddenProgram(k, all[k])) out[k] = all[k]; });
+  return out;
+}
+// Rasio cicilan (DBR) bawaan — tidak bisa diubah: < 15 jt 50%, 15–25 jt 55%, > 25 jt 60%
+function dbrRatio(income) { return income < 15e6 ? 0.50 : income <= 25e6 ? 0.55 : 0.60; }
+// penghasilan terkecil (kelipatan Rp100rb) yang batas cicilannya >= angsuran
+function minIncomeFor(pmt) {
+  const ok = [pmt / 0.50, Math.max(pmt / 0.55, 15e6), Math.max(pmt / 0.60, 25e6 + 1)]
+    .map(c => Math.ceil(c / 100000) * 100000)
+    .filter(inc => inc * dbrRatio(inc) >= pmt - 1e-6);
+  return ok.length ? Math.min(...ok) : Math.ceil(pmt / 0.60 / 100000) * 100000;
+}
 function programMaxMonths(p) { return p.segments.reduce((a, s) => a + s[0], 0); }
 function buildProgramSteps(p, tenor) {
   const out = []; let left = tenor;
@@ -195,9 +211,6 @@ function buildProgramSteps(p, tenor) {
     left -= m;
   }
   return out;
-}
-function stepsText(steps) {
-  return steps.map(s => fmtPct(s.rate) + ' (' + s.months + ' bln)').join(' → ');
 }
 
 // ─── Slider + kotak angka yang sinkron ───
@@ -221,15 +234,15 @@ function linkSlider(textId, rangeId, opt) {
 // ═══════════════════════════════════════════
 //  KPR NEW
 // ═══════════════════════════════════════════
-const kn = { calc: 'income', income: 25000000, other: 0, price: 1500000000, dp: 20, years: 15, tier: '', program: '', dbr: 40 };
+const kn = { calc: 'income', income: 25000000, other: 0, price: 1500000000, dp: 20, years: 15, tier: '', program: '' };
 const knCtl = {};
 
 function knProgram() {
   if (!kn.program) return null;
   const [tier, key] = kn.program.split('||');
-  return PROGRAMS[tier] && PROGRAMS[tier][key] ? PROGRAMS[tier][key] : null;
+  return PROGRAMS[tier] && PROGRAMS[tier][key] && !isHiddenProgram(key, PROGRAMS[tier][key]) ? PROGRAMS[tier][key] : null;
 }
-function knYearRange(p) {
+function yearRange(p) {
   const mx = programMaxMonths(p);
   const minY = Math.max(1, Math.ceil(p.min_months / 12));
   const maxY = Math.max(minY, Math.floor(mx / 12));
@@ -248,7 +261,7 @@ function populateKnTiers() {
   sel.value = kn.tier;
 }
 function populateKnPrograms() {
-  const sel = $('kn-program'), list = PROGRAMS[kn.tier] || {};
+  const sel = $('kn-program'), list = visiblePrograms(kn.tier);
   const prevKey = kn.program ? kn.program.split('||')[1] : '';
   sel.innerHTML = '';
   Object.keys(list).forEach(k => {
@@ -265,13 +278,21 @@ function populateKnPrograms() {
 function knSyncTenorRange() {
   const p = knProgram(), r = $('kn-tenor-r');
   if (!p) return;
-  const { minY, maxY } = knYearRange(p);
+  const { minY, maxY } = yearRange(p);
   r.min = minY; r.max = maxY;
   r.disabled = minY === maxY;
   kn.years = clamp(kn.years, minY, maxY);
   knCtl.tenor.set(kn.years);
   $('kn-tenor-min').textContent = minY + ' thn';
   $('kn-tenor-max').textContent = maxY + ' thn';
+}
+// batas maksimal "Cicilan lain" = penghasilan per bulan
+function syncOtherMax(commit) {
+  const r = $('kn-other-r');
+  r.max = Math.max(0, kn.income);
+  $('kn-other-max').textContent = fmtCompact(kn.income).replace('Rp ', '');
+  if (commit && kn.other > kn.income) { kn.other = kn.income; knCtl.other.set(kn.other); }
+  else paintSlider(r);
 }
 function setCalc(c) {
   kn.calc = c === 'price' ? 'price' : 'income';
@@ -307,7 +328,6 @@ function timelineHtml(sim) {
   }).join('');
   return `<div class="tl-head">
       <h3>${multi ? 'Perjalanan Angsuran' : 'Rincian Angsuran'}</h3>
-      <p>Total bunga <b class="num">${fmtMoney(sim.totalInterest)}</b><span class="sep"></span>Total bayar <b class="num">${fmtMoney(sim.totalPayments)}</b></p>
     </div>
     <div class="tl-bar" aria-hidden="true">${bar}</div>
     <div class="tl-grid">${items}</div>`;
@@ -316,7 +336,6 @@ function timelineHtml(sim) {
 function calcKprNew() {
   const sum = $('kn-summary'), tl = $('kn-timeline');
   const show = (html, sim) => { sum.innerHTML = html; tl.innerHTML = sim ? timelineHtml(sim) : ''; tl.hidden = !sim; };
-  $('kn-dbr-label').textContent = kn.dbr + '%';
   const p = knProgram();
   if (!p) {
     show(summaryHtml('Simulasi KPR', '—', _programsLoaded ? 'Program suku bunga belum tersedia. Periksa koneksi lalu muat ulang halaman.' : 'Memuat program suku bunga…', []));
@@ -324,15 +343,14 @@ function calcKprNew() {
   }
   const months = knTenorMonths(p);
   const baseSteps = buildProgramSteps(p, months);
-  $('kn-program-hint').textContent = 'Skema: ' + stepsText(baseSteps);
-  const dbr = kn.dbr / 100;
 
   if (kn.calc === 'income') {
+    const dbr = dbrRatio(kn.income), other = Math.min(kn.other, kn.income);
     if (kn.income <= 0) { show(summaryHtml('Maksimum Plafon Kredit', '—', 'Isi penghasilan per bulan untuk melihat plafon maksimum.', [])); return; }
-    const maxAng = kn.income * dbr - kn.other;
+    const maxAng = kn.income * dbr - other;
     if (maxAng <= 0) {
       show(summaryHtml('Maksimum Plafon Kredit', 'Rp 0', '', [],
-        `Cicilan lain (${fmtMoney(kn.other)}) sudah melebihi batas cicilan ${kn.dbr}% dari penghasilan (${fmtMoney(kn.income * dbr)}). Kurangi cicilan lain atau naikkan penghasilan.`));
+        `Cicilan lain (${fmtMoney(other)}) sudah melebihi batas cicilan ${Math.round(dbr * 100)}% dari penghasilan (${fmtMoney(kn.income * dbr)}). Kurangi cicilan lain atau naikkan penghasilan.`));
       return;
     }
     // angsuran sebanding dengan plafon → plafon maks = batas angsuran ÷ angsuran tertinggi per Rp1
@@ -343,7 +361,7 @@ function calcKprNew() {
     const multi = sim.stepSummaries.length > 1;
     const first = sim.stepSummaries[0];
     show(summaryHtml('Maksimum Plafon Kredit', fmtMoney(plafon), '≈ ' + terbilang(plafon) + ' rupiah · tenor ' + monthsToText(months), [
-      ['Angsuran Maksimal / Bulan', fmtMoney(maxAng), kn.dbr + '% penghasilan' + (kn.other > 0 ? ' − cicilan lain' : '')],
+      ['Angsuran Maksimal / Bulan', fmtMoney(maxAng), ''],
       ['Angsuran Awal / Bulan', fmtMoney(first.payment), multi ? 'Bunga ' + fmtPct(first.rate) : 'Tetap sepanjang tenor'],
     ], multi ? 'Plafon dihitung agar angsuran tertinggi di seluruh periode bunga tetap dalam batas kemampuan cicil.' : ''), sim);
     return;
@@ -357,112 +375,54 @@ function calcKprNew() {
   const sim = simulateFull(plafon, fillPayments(plafon, baseSteps));
   const multi = sim.stepSummaries.length > 1;
   const peak = Math.max(...sim.stepSummaries.map(s => s.payment));
-  const minIncome = Math.ceil(peak / dbr / 100000) * 100000;
+  const minIncome = minIncomeFor(peak);
   show(summaryHtml('Plafon Kredit', fmtMoney(plafon), 'Harga ' + fmtCompact(kn.price) + ' − uang muka ' + kn.dp + '% · tenor ' + monthsToText(months), [
     ['Angsuran Awal / Bulan', fmtMoney(sim.stepSummaries[0].payment), multi ? 'Bunga ' + fmtPct(sim.stepSummaries[0].rate) : 'Tetap sepanjang tenor'],
-    ['Penghasilan Minimum', fmtMoney(minIncome), 'Agar angsuran tertinggi ≤ ' + kn.dbr + '% penghasilan'],
+    ['Penghasilan Minimum', fmtMoney(minIncome), ''],
   ]), sim);
 }
 
 // ═══════════════════════════════════════════
 //  TAKE OVER KPR (nasabah sudah floating rate)
 // ═══════════════════════════════════════════
-const to = {
-  steps: [{ months: 36, rate: 3, payment: 0 }, { months: 84, rate: 9.5, payment: 0 }],
-  program: '', feeMode: 'persen', oldPmtCustom: false,
-};
+const to = { years: 10, steps: [], program: '', feeMode: 'persen', oldPmtCustom: false };
+const toCtl = {};
 let toChart = null;
 
-function toProgram() { const l = PROGRAMS[toTier()] || {}; return to.program && l[to.program] ? l[to.program] : null; }
+function toProgram() { const l = visiblePrograms(toTier()); return to.program && l[to.program] ? l[to.program] : null; }
 function toTier() { return PROGRAMS[TO_TIER] ? TO_TIER : (orderedTiers()[0] || TO_TIER); }
 function toPrincipal() { return parseNum($('to-principal').value); }
 
 function populateToPrograms() {
-  const sel = $('to-program'), list = PROGRAMS[toTier()] || {};
-  sel.innerHTML = '<option value="">Manual (atur tahapan sendiri)</option>';
+  const sel = $('to-program'), list = visiblePrograms(toTier());
+  sel.innerHTML = '';
   Object.keys(list).forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = list[k].name; sel.appendChild(o); });
   if (!toProgram()) to.program = Object.keys(list)[0] || '';
   sel.value = to.program;
+  syncToTenorRange();
 }
-function syncToTenorField() {
-  const p = toProgram(), t = $('to-tenor'), hint = $('to-programHint');
-  if (p) {
-    const mx = programMaxMonths(p);
-    t.readOnly = false;
-    hint.textContent = 'Tenor ' + p.min_months + '–' + mx + ' bln (' + monthsToText(p.min_months) + ' – ' + monthsToText(mx) + ')';
-  } else {
-    t.readOnly = true;
-    t.value = to.steps.reduce((a, s) => a + s.months, 0);
-    hint.textContent = 'Program manual: tenor = jumlah bulan seluruh tahap.';
-  }
-}
-function applyToProgram(tenor) {
+// tahapan suku bunga mengikuti program + tenor (tidak bisa diubah manual)
+function toBuildSteps() {
   const p = toProgram();
-  if (!p) { syncToTenorField(); return; }
-  const mx = programMaxMonths(p);
-  const v = clamp(Math.round(Number(tenor) || mx), p.min_months, mx);
-  $('to-tenor').value = v;
-  to.steps = buildProgramSteps(p, v);
-  syncToTenorField();
-  recalcSteps(); renderSteps(); scheduleCalc();
+  to.steps = p ? buildProgramSteps(p, clamp(to.years * 12, p.min_months, programMaxMonths(p))) : [];
+}
+function syncToTenorRange() {
+  const p = toProgram(), r = $('to-tenor-r');
+  if (p) {
+    const { minY, maxY } = yearRange(p);
+    r.min = minY; r.max = maxY;
+    r.disabled = minY === maxY;
+    to.years = clamp(to.years, minY, maxY);
+    $('to-tenor-min').textContent = minY + ' thn';
+    $('to-tenor-max').textContent = maxY + ' thn';
+  }
+  toCtl.tenor.set(to.years);
+  toBuildSteps();
 }
 function onToProgramChange() {
   to.program = $('to-program').value;
-  $('to-tenorWarn').hidden = true;
-  if (toProgram()) applyToProgram(Number($('to-tenor').value) || 0);
-  else { syncToTenorField(); scheduleCalc(); }
-}
-function onToTenorInput() {
-  const p = toProgram(), w = $('to-tenorWarn'), v = parseNum($('to-tenor').value);
-  if (!p || !v) { w.hidden = true; return; }
-  const mx = programMaxMonths(p);
-  w.hidden = !(v < p.min_months || v > mx);
-  w.textContent = `Tenor ${v} bln tidak sesuai program (${p.min_months}–${mx} bln).`;
-}
-function onToTenorCommit() {
-  const p = toProgram(); if (!p) return;
-  const raw = parseNum($('to-tenor').value);
-  applyToProgram(raw);
-  const v = Number($('to-tenor').value), w = $('to-tenorWarn');
-  if (raw && raw !== v) { w.hidden = false; w.textContent = `Tenor ${raw} bln di luar rentang program, disesuaikan menjadi ${v} bln.`; }
-}
-function markManual() {
-  if (to.program) { to.program = ''; $('to-program').value = ''; $('to-tenorWarn').hidden = true; }
-  syncToTenorField();
-}
-function recalcSteps() {
-  const p = toPrincipal();
-  if (p > 0) to.steps = fillPayments(p, to.steps);
-}
-function renderSteps() {
-  const n = to.steps.length;
-  $('to-steps').innerHTML = to.steps.map((s, i) => `
-    <div class="step">
-      <div class="step-head"><span>Tahap ${i + 1}</span>${n > 1 ? `<button type="button" onclick="removeStep(${i})" aria-label="Hapus tahap ${i + 1}">Hapus</button>` : ''}</div>
-      <div class="step-grid">
-        <div><label for="st-m${i}">Bulan</label><input id="st-m${i}" type="text" inputmode="numeric" value="${s.months}" onchange="updateStep(${i},'months',this.value)"></div>
-        <div><label for="st-r${i}">Bunga %</label><input id="st-r${i}" type="text" inputmode="decimal" value="${String(s.rate).replace('.', ',')}" onchange="updateStep(${i},'rate',this.value)"></div>
-        <div><label for="st-p${i}">Angsuran</label><input id="st-p${i}" type="text" inputmode="numeric" value="${formatThousands(s.payment)}" oninput="formatField(this); to.steps[${i}].payment = parseNum(this.value); scheduleCalc()"></div>
-      </div>
-    </div>`).join('');
-}
-function addStep() {
-  if (to.steps.length >= 7) return;
-  markManual();
-  to.steps.push({ months: 12, rate: to.steps.length ? to.steps[to.steps.length - 1].rate : 0, payment: 0 });
-  syncToTenorField(); recalcSteps(); renderSteps(); scheduleCalc();
-}
-function removeStep(i) {
-  if (to.steps.length <= 1) return;
-  markManual();
-  to.steps.splice(i, 1);
-  syncToTenorField(); recalcSteps(); renderSteps(); scheduleCalc();
-}
-function updateStep(i, key, val) {
-  markManual();
-  if (key === 'months') to.steps[i].months = Math.max(1, Math.min(600, parseNum(val) || 1));
-  else to.steps[i].rate = Math.max(0, parseDec(val));
-  syncToTenorField(); recalcSteps(); renderSteps(); scheduleCalc();
+  syncToTenorRange();
+  scheduleCalc();
 }
 
 function setOldPmtCustom(v) {
@@ -531,9 +491,10 @@ function calcTakeOver() {
   const principal = toPrincipal();
   $('to-principalWords').textContent = principal > 0 ? '≈ ' + terbilang(principal) + ' rupiah' : '';
   updateFeeHint(principal);
-  if (principal <= 0 || !to.steps.length) { $('to-cards').innerHTML = ''; $('to-banner').innerHTML = ''; return; }
-  const steps = to.steps.map(s => ({ months: Math.max(1, Math.round(s.months)), rate: s.rate || 0, payment: s.payment || 0 }));
-  const sim = simulateFull(principal, steps);
+  const tl = $('to-timeline');
+  if (principal <= 0 || !to.steps.length) { $('to-cards').innerHTML = ''; $('to-banner').innerHTML = ''; tl.innerHTML = ''; tl.hidden = true; return; }
+  const sim = simulateFull(principal, fillPayments(principal, to.steps));
+  tl.innerHTML = timelineHtml(sim); tl.hidden = false;
   const t = computeTakeover(principal, sim);
   renderToCards(sim, t);
   renderToBanner(t);
@@ -550,7 +511,6 @@ function renderToCards(sim, t) {
       <div>
         <p>Angsuran Take Over${multi ? ' · Tahap 1' : ''}</p>
         <h3>${amt(first, '/bln')}</h3>
-        <p>Bunga ${fmtPct(sim.stepSummaries[0].rate)} · total bunga ${fmtCompact(sim.totalInterest)}</p>
       </div>
       <div class="hero-side">
         <p>Angsuran sebelumnya</p>
@@ -653,8 +613,8 @@ function saveState() {
     localStorage.setItem(STORE_KEY, JSON.stringify({
       v: 1, kn,
       to: {
-        steps: to.steps, program: to.program, feeMode: to.feeMode, oldPmtCustom: to.oldPmtCustom,
-        principal: $('to-principal').value, tenor: $('to-tenor').value, oldRate: $('to-oldRate').value, oldTerm: $('to-oldTerm').value,
+        years: to.years, program: to.program, feeMode: to.feeMode, oldPmtCustom: to.oldPmtCustom,
+        principal: $('to-principal').value, oldRate: $('to-oldRate').value, oldTerm: $('to-oldTerm').value,
         oldPlafon: $('to-oldPlafon').value, customPmt: $('to-customPmt').value, feeVal: $('to-feeVal').value,
       },
     }));
@@ -664,7 +624,7 @@ function restoreState() {
   let s = null;
   try { s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { }
   if (!s || s.v !== 1) return null;
-  if (s.kn) ['calc', 'income', 'other', 'price', 'dp', 'years', 'tier', 'program', 'dbr'].forEach(k => { if (s.kn[k] != null) kn[k] = s.kn[k]; });
+  if (s.kn) ['calc', 'income', 'other', 'price', 'dp', 'years', 'tier', 'program'].forEach(k => { if (s.kn[k] != null) kn[k] = s.kn[k]; });
   return s.to || null;
 }
 
@@ -672,42 +632,40 @@ document.addEventListener('DOMContentLoaded', async () => {
   const savedTo = restoreState();
 
   // KPR New: slider + kotak angka
-  knCtl.income = linkSlider('kn-income', 'kn-income-r', { money: true, onChange: v => { kn.income = v; scheduleCalc(); } });
-  knCtl.other = linkSlider('kn-other', 'kn-other-r', { money: true, onChange: v => { kn.other = v; scheduleCalc(); } });
+  knCtl.income = linkSlider('kn-income', 'kn-income-r', { money: true, onChange: v => { kn.income = v; syncOtherMax(false); scheduleCalc(); } });
+  knCtl.other = linkSlider('kn-other', 'kn-other-r', { money: true, max: () => kn.income, onChange: v => { kn.other = v; scheduleCalc(); } });
   knCtl.price = linkSlider('kn-price', 'kn-price-r', { money: true, onChange: v => { kn.price = v; scheduleCalc(); } });
   knCtl.dp = linkSlider('kn-dp', 'kn-dp-r', { onChange: v => { kn.dp = clamp(v, 0, 90); scheduleCalc(); } });
   knCtl.tenor = linkSlider('kn-tenor', 'kn-tenor-r', { onChange: v => { kn.years = v; scheduleCalc(); } });
-  const dbrR = $('kn-dbr-r');
-  dbrR.addEventListener('input', () => { kn.dbr = +dbrR.value; paintSlider(dbrR); scheduleCalc(); });
-  knCtl.income.set(kn.income); knCtl.other.set(kn.other); knCtl.price.set(kn.price); knCtl.dp.set(kn.dp); knCtl.tenor.set(kn.years);
-  dbrR.value = kn.dbr; paintSlider(dbrR);
+  knCtl.income.set(kn.income); knCtl.price.set(kn.price); knCtl.dp.set(kn.dp); knCtl.tenor.set(kn.years);
+  kn.other = Math.min(kn.other, kn.income);
+  syncOtherMax(false); knCtl.other.set(kn.other);
+  // komit batas cicilan lain setelah penghasilan selesai diubah
+  $('kn-income').addEventListener('blur', () => { syncOtherMax(true); scheduleCalc(); });
+  $('kn-income-r').addEventListener('change', () => { syncOtherMax(true); scheduleCalc(); });
   $('kn-tier').addEventListener('change', e => { kn.tier = e.target.value; populateKnPrograms(); scheduleCalc(); });
   $('kn-program').addEventListener('change', e => { kn.program = e.target.value; knSyncTenorRange(); scheduleCalc(); });
   setCalc(kn.calc);
 
   // Take Over: nilai awal / tersimpan
-  const T = Object.assign({ principal: '800.000.000', tenor: '', oldRate: '11,5', oldTerm: '100', oldPlafon: '800.000.000', customPmt: '', feeVal: '5' }, savedTo || {});
-  $('to-principal').value = T.principal; $('to-tenor').value = T.tenor; $('to-oldRate').value = T.oldRate; $('to-oldTerm').value = T.oldTerm;
+  const T = Object.assign({ principal: '800.000.000', oldRate: '11,5', oldTerm: '100', oldPlafon: '800.000.000', customPmt: '', feeVal: '5' }, savedTo || {});
+  $('to-principal').value = T.principal; $('to-oldRate').value = T.oldRate; $('to-oldTerm').value = T.oldTerm;
   $('to-oldPlafon').value = T.oldPlafon; $('to-customPmt').value = T.customPmt; $('to-feeVal').value = T.feeVal;
   if (savedTo) {
-    if (Array.isArray(savedTo.steps) && savedTo.steps.length) to.steps = savedTo.steps.map(x => ({ months: Math.max(1, Math.round(+x.months) || 1), rate: +x.rate || 0, payment: +x.payment || 0 }));
+    if (+savedTo.years > 0) to.years = Math.round(+savedTo.years);
+    else if (parseNum(savedTo.tenor) > 0) to.years = Math.max(1, Math.round(parseNum(savedTo.tenor) / 12));
     to.program = savedTo.program || '';
     to.feeMode = savedTo.feeMode === 'nominal' ? 'nominal' : 'persen';
   }
   $('to-feeMode').value = to.feeMode; $('to-feeSuffix').textContent = to.feeMode === 'persen' ? '%' : 'Rp';
   setOldPmtCustom(!!(savedTo && savedTo.oldPmtCustom));
-  ['to-principal', 'to-oldPlafon', 'to-customPmt'].forEach(id => $(id).addEventListener('input', e => {
-    formatField(e.target);
-    if (id === 'to-principal') { recalcSteps(); renderSteps(); }
-    scheduleCalc();
-  }));
+  ['to-principal', 'to-oldPlafon', 'to-customPmt'].forEach(id => $(id).addEventListener('input', e => { formatField(e.target); scheduleCalc(); }));
+  toCtl.tenor = linkSlider('to-tenor', 'to-tenor-r', { onChange: v => { to.years = v; toBuildSteps(); scheduleCalc(); } });
+  toCtl.tenor.set(to.years);
   ['to-oldRate', 'to-oldTerm'].forEach(id => $(id).addEventListener('input', scheduleCalc));
   $('to-feeVal').addEventListener('input', e => { if (to.feeMode === 'nominal') formatField(e.target); scheduleCalc(); });
   $('to-feeMode').addEventListener('change', onFeeModeChange);
   $('to-program').addEventListener('change', onToProgramChange);
-  $('to-tenor').addEventListener('input', onToTenorInput);
-  $('to-tenor').addEventListener('change', onToTenorCommit);
-  recalcSteps(); renderSteps();
 
   window.addEventListener('hashchange', route);
   route();
@@ -718,13 +676,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     populateKnTiers();
     populateKnPrograms();
     populateToPrograms();
-    if (toProgram()) applyToProgram(Number($('to-tenor').value) || 0);
-    else syncToTenorField();
   } else {
     $('kn-tier').innerHTML = '<option value="">—</option>';
     $('kn-program').innerHTML = '<option value="">Program belum bisa dimuat</option>';
-    $('to-program').innerHTML = '<option value="">Manual (atur tahapan sendiri)</option>';
-    to.program = ''; syncToTenorField();
+    $('to-program').innerHTML = '<option value="">Program belum bisa dimuat</option>';
+    to.program = ''; to.steps = [];
   }
   _ready = true;
   calculate();
