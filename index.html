@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="id">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Simulasi KPR</title>
+  <meta name="description"
+    content="Simulasi KPR — hitung plafon dari penghasilan atau harga properti, dan bandingkan take over KPR dari bank lain.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="style.css?v=3">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script
+    src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-annotation/3.0.1/chartjs-plugin-annotation.min.js"></script>
+</head>
+
+<body>
+  <div class="page">
+    <!-- ornamen: jaring garis tipis melengkung + gelombang cahaya -->
+    <svg class="mesh" viewBox="0 0 800 600" preserveAspectRatio="none" aria-hidden="true">
+      <g fill="none" stroke="currentColor" stroke-width="1">
+        <path d="M0 120 C200 40 420 220 800 80" />
+        <path d="M0 170 C220 90 430 270 800 130" />
+        <path d="M0 220 C240 140 440 320 800 180" />
+        <path d="M0 270 C260 190 450 370 800 230" />
+        <path d="M0 320 C280 240 460 420 800 280" />
+        <path d="M120 0 C160 200 80 400 200 600" />
+        <path d="M320 0 C360 200 280 400 400 600" />
+        <path d="M520 0 C560 200 480 400 600 600" />
+        <path d="M720 0 C760 200 680 400 800 600" />
+      </g>
+    </svg>
+    <div class="wave" aria-hidden="true"></div>
+
+    <div class="wrap">
+      <!-- ═══ PILIHAN PRODUK ═══ -->
+      <nav class="mode-tabs fade-up" id="modeTabs" aria-label="Jenis simulasi KPR">
+        <a href="#kpr-new" data-mode="kpr-new">
+          <span class="orb orb-sm" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V20h14V9.5" /><path d="M10 20v-6h4v6" /></svg></span>
+          <span class="mt-text"><b>KPR New</b><small>Pembelian rumah baru &amp; secondary</small></span>
+        </a>
+        <a href="#take-over" data-mode="take-over">
+          <span class="orb orb-sm" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3" /><path d="M20 16H7l3 3" /></svg></span>
+          <span class="mt-text"><b>Take Over KPR</b><small>Nasabah sudah floating rate</small></span>
+        </a>
+      </nav>
+
+      <!-- ═══ SHOWCASE CARD (bingkai emas) ═══ -->
+      <section class="frame fade-up">
+        <div class="frame-inner">
+
+          <!-- ───────────── KPR NEW ───────────── -->
+          <div id="view-kpr-new" class="view">
+            <!-- Pilihan dasar perhitungan -->
+            <div class="choice" role="radiogroup" aria-label="Dasar perhitungan">
+              <button type="button" role="radio" id="tab-income" aria-checked="true" onclick="setCalc('income')">
+                <span class="orb orb-sm" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3" /><path d="M3 10h18" /><path d="M16 14.5h2" /></svg></span>
+                <span class="choice-text"><b>Dari Penghasilan</b><small>Cari plafon maksimal sesuai kemampuan cicil</small></span>
+              </button>
+              <button type="button" role="radio" id="tab-price" aria-checked="false" onclick="setCalc('price')">
+                <span class="orb orb-sm" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V20h14V9.5" /><path d="M10 20v-6h4v6" /></svg></span>
+                <span class="choice-text"><b>Dari Harga Properti</b><small>Hitung angsuran untuk rumah incaran</small></span>
+              </button>
+            </div>
+
+            <!-- Ringkasan hasil (pita lebar) -->
+            <div id="kn-summary" class="summary-band" aria-live="polite"></div>
+
+            <!-- Isian dalam bentuk ubin -->
+            <div class="knobs">
+              <div class="knob" data-calc="income">
+                <div class="knob-head"><label for="kn-income">Penghasilan / bulan</label></div>
+                <div class="money-input full"><span>Rp</span><input type="text" id="kn-income" inputmode="numeric" autocomplete="off"></div>
+                <input type="range" class="slider" id="kn-income-r" min="3000000" max="200000000" step="500000" aria-label="Geser penghasilan per bulan">
+                <div class="range-ends"><span>3 jt</span><span>200 jt</span></div>
+              </div>
+              <div class="knob" data-calc="income">
+                <div class="knob-head"><label for="kn-other">Cicilan lain / bulan</label></div>
+                <div class="money-input full"><span>Rp</span><input type="text" id="kn-other" inputmode="numeric" autocomplete="off"></div>
+                <input type="range" class="slider" id="kn-other-r" min="0" max="100000000" step="100000" aria-label="Geser cicilan lainnya per bulan">
+                <div class="range-ends"><span>0</span><span>100 jt</span></div>
+              </div>
+              <div class="knob" data-calc="price" hidden>
+                <div class="knob-head"><label for="kn-price">Harga properti</label></div>
+                <div class="money-input full"><span>Rp</span><input type="text" id="kn-price" inputmode="numeric" autocomplete="off"></div>
+                <input type="range" class="slider" id="kn-price-r" min="100000000" max="20000000000" step="10000000" aria-label="Geser harga properti">
+                <div class="range-ends"><span>100 jt</span><span>20 M</span></div>
+              </div>
+              <div class="knob" data-calc="price" hidden>
+                <div class="knob-head"><label for="kn-dp">Uang muka</label><span id="kn-dp-amount" class="gold">—</span></div>
+                <div class="unit-input full"><input type="text" id="kn-dp" inputmode="numeric" autocomplete="off"><span>%</span></div>
+                <input type="range" class="slider" id="kn-dp-r" min="0" max="90" step="1" aria-label="Geser persentase uang muka">
+                <div class="range-ends"><span>0%</span><span>90%</span></div>
+              </div>
+              <div class="knob">
+                <div class="knob-head"><label for="kn-tenor">Jangka waktu</label></div>
+                <div class="unit-input full"><input type="text" id="kn-tenor" inputmode="numeric" autocomplete="off"><span>Tahun</span></div>
+                <input type="range" class="slider" id="kn-tenor-r" min="1" max="25" step="1" aria-label="Geser jangka waktu dalam tahun">
+                <div class="range-ends"><span id="kn-tenor-min">1 thn</span><span id="kn-tenor-max">25 thn</span></div>
+              </div>
+              <div class="knob">
+                <div class="knob-head"><label for="kn-tier">Kategori program (Tier)</label></div>
+                <div class="select-wrap"><select id="kn-tier">
+                    <option value="Bukan Tier 1">Bukan Tier 1</option>
+                    <option value="Tier 1">Tier 1</option>
+                  </select></div>
+                <p class="hint">Pilih Tier untuk menyaring daftar program.</p>
+              </div>
+              <div class="knob">
+                <div class="knob-head"><label for="kn-program">Program suku bunga</label></div>
+                <div class="select-wrap"><select id="kn-program"><option value="">Memuat program…</option></select></div>
+                <p class="hint" id="kn-program-hint"></p>
+              </div>
+              <div class="knob">
+                <div class="knob-head"><label for="kn-dbr-r">Rasio cicilan (DBR)</label><b id="kn-dbr-label" class="gold">40%</b></div>
+                <input type="range" class="slider" id="kn-dbr-r" min="30" max="60" step="1" aria-label="Geser rasio kemampuan cicil">
+                <div class="range-ends"><span>30%</span><span>60%</span></div>
+                <p class="hint">Batas total cicilan terhadap penghasilan bersih.</p>
+              </div>
+            </div>
+
+            <!-- Perjalanan angsuran per periode bunga -->
+            <div id="kn-timeline" class="timeline"></div>
+          </div>
+
+          <!-- ───────────── TAKE OVER (FLOAT) ───────────── -->
+          <div id="view-take-over" class="view" hidden>
+            <div class="grid-2">
+              <div class="inputs">
+                <div class="block">
+                  <h2 class="block-title"><span class="dot"></span>KPR Sebelumnya (Floating)</h2>
+                  <p class="hint">Isi kondisi KPR Anda saat ini di bank sebelumnya.</p>
+                  <div class="row-2">
+                    <div class="field-sm">
+                      <label for="to-oldRate" class="lbl">Bunga Float Saat Ini</label>
+                      <div class="unit-input full"><input type="text" id="to-oldRate" inputmode="decimal" autocomplete="off"><span>%</span></div>
+                    </div>
+                    <div class="field-sm">
+                      <label for="to-oldTerm" class="lbl">Sisa Tenor</label>
+                      <div class="unit-input full"><input type="text" id="to-oldTerm" inputmode="numeric" autocomplete="off"><span>bln</span></div>
+                    </div>
+                  </div>
+                  <div class="field-sm">
+                    <label for="to-oldPlafon" class="lbl">Sisa Pokok (Outstanding)</label>
+                    <div class="money-input full"><span>Rp</span><input type="text" id="to-oldPlafon" inputmode="numeric" autocomplete="off"></div>
+                  </div>
+                  <div class="kv">
+                    <div><span>Angsuran Eksisting</span><small>Estimasi dari sisa pokok &amp; bunga float</small></div>
+                    <b id="to-oldPmtCalc" class="num">Rp —</b>
+                  </div>
+                  <div class="row-between">
+                    <span class="lbl-inline">Apakah angsuran sudah sesuai?</span>
+                    <div class="seg" role="group" aria-label="Kesesuaian angsuran eksisting">
+                      <button type="button" id="to-pmtMatch" aria-pressed="true" onclick="setOldPmtCustom(false)">Sesuai</button>
+                      <button type="button" id="to-pmtCustom" aria-pressed="false" onclick="setOldPmtCustom(true)">Tidak Sesuai</button>
+                    </div>
+                  </div>
+                  <div class="field-sm" id="to-customField" hidden>
+                    <label for="to-customPmt" class="lbl">Angsuran Eksisting / Bulan</label>
+                    <div class="money-input full"><span>Rp</span><input type="text" id="to-customPmt" inputmode="numeric" placeholder="Masukkan angsuran Anda" autocomplete="off"></div>
+                  </div>
+                </div>
+
+                <div class="block">
+                  <h2 class="block-title"><span class="dot"></span>Skema Take Over</h2>
+                  <div class="row-2 r-35">
+                    <div class="field-sm">
+                      <label for="to-principal" class="lbl">Jumlah Pinjaman (Plafon)</label>
+                      <div class="money-input full"><span>Rp</span><input type="text" id="to-principal" inputmode="numeric" autocomplete="off"></div>
+                      <p class="hint" id="to-principalWords"></p>
+                    </div>
+                    <div class="field-sm">
+                      <label for="to-tenor" class="lbl">Tenor</label>
+                      <div class="unit-input full"><input type="text" id="to-tenor" inputmode="numeric" autocomplete="off"><span>bln</span></div>
+                      <p class="hint warn" id="to-tenorWarn" hidden></p>
+                    </div>
+                  </div>
+                  <div class="field-sm">
+                    <label for="to-program" class="lbl">Program Suku Bunga</label>
+                    <div class="select-wrap"><select id="to-program"><option value="">Memuat program…</option></select></div>
+                    <p class="hint" id="to-programHint"></p>
+                  </div>
+
+                  <h3 class="sub-title">Tahapan Suku Bunga</h3>
+                  <p class="hint">Terisi otomatis dari program. Mengubah tahap secara manual akan melepas pilihan program.</p>
+                  <div id="to-steps" class="steps"></div>
+                  <div class="btn-row">
+                    <button type="button" class="btn-secondary" onclick="addStep()">+ Tambah Tahap</button>
+                    <button type="button" class="btn-secondary" onclick="recalcSteps(); renderSteps(); scheduleCalc()">Hitung Ulang</button>
+                  </div>
+
+                  <h3 class="sub-title">Biaya Take Over</h3>
+                  <div class="row-2 r-13">
+                    <div class="select-wrap"><select id="to-feeMode" aria-label="Jenis biaya take over">
+                        <option value="persen">Persen</option>
+                        <option value="nominal">Nominal</option>
+                      </select></div>
+                    <div class="unit-input full"><input type="text" id="to-feeVal" inputmode="decimal" aria-label="Besar biaya take over" autocomplete="off"><span id="to-feeSuffix">%</span></div>
+                  </div>
+                  <p class="hint" id="to-feeHint"></p>
+                </div>
+              </div>
+
+              <div class="outputs">
+                <div class="cards-3" id="to-cards"></div>
+                <div id="to-banner" aria-live="polite"></div>
+                <div class="block chart-block">
+                  <h2 class="block-title"><span class="dot"></span>Kumulatif Pembayaran</h2>
+                  <p class="hint">Total yang sudah dibayar dari bulan ke bulan: skema take over (termasuk biaya) dibanding skema sebelumnya.</p>
+                  <div class="chart-box"><canvas id="to-chart" role="img" aria-label="Grafik kumulatif pembayaran skema take over dan skema sebelumnya"></canvas></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <p class="note">Hasil perhitungan bersifat simulasi dan dapat berbeda dengan perhitungan resmi bank pada saat pengajuan.</p>
+    </div>
+
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js?v=4"></script>
+</body>
+
+</html>
