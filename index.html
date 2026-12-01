@@ -9,7 +9,7 @@
     content="Simulasi KPR — hitung plafon dari penghasilan atau harga properti, dan bandingkan take over KPR dari bank lain.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script
     src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-annotation/3.0.1/chartjs-plugin-annotation.min.js"></script>
@@ -84,8 +84,8 @@
               <div class="knob" data-calc="price" hidden>
                 <div class="knob-head"><label for="kn-price">Harga properti</label></div>
                 <div class="money-input full"><span>Rp</span><input type="text" id="kn-price" inputmode="numeric" autocomplete="off"></div>
-                <input type="range" class="slider" id="kn-price-r" min="100000000" max="20000000000" step="10000000" aria-label="Geser harga properti">
-                <div class="range-ends"><span>100 jt</span><span>20 M</span></div>
+                <input type="range" class="slider" id="kn-price-r" min="100000000" max="5000000000" step="10000000" aria-label="Geser harga properti">
+                <div class="range-ends"><span>100 jt</span><span>5 M</span></div>
               </div>
               <div class="knob" data-calc="price" hidden>
                 <div class="knob-head"><label for="kn-dp">Uang muka</label><span id="kn-dp-amount" class="gold">—</span></div>
@@ -107,7 +107,7 @@
                   </select></div>
                 <p class="hint">Pilih Tier untuk menyaring daftar program.</p>
               </div>
-              <div class="knob">
+              <div class="knob knob-wide">
                 <div class="knob-head"><label for="kn-program">Program suku bunga</label></div>
                 <div class="select-wrap"><select id="kn-program"><option value="">Memuat program…</option></select></div>
               </div>
@@ -135,7 +135,8 @@
                 <div class="money-input full"><span>Rp</span><input type="text" id="to-oldPlafon" inputmode="numeric" autocomplete="off"></div>
               </div>
               <div class="knob">
-                <div class="knob-head"><span class="knob-lbl">Angsuran eksisting</span><b id="to-oldPmtCalc" class="gold num">Rp —</b></div>
+                <div class="knob-head"><span class="knob-lbl">Angsuran eksisting</span></div>
+                <p class="knob-val num" id="to-oldPmtCalc">Rp —</p>
                 <div class="seg full" role="group" aria-label="Apakah angsuran eksisting sudah sesuai?">
                   <button type="button" id="to-pmtMatch" aria-pressed="true" onclick="setOldPmtCustom(false)">Sesuai</button>
                   <button type="button" id="to-pmtCustom" aria-pressed="false" onclick="setOldPmtCustom(true)">Tidak Sesuai</button>
@@ -176,8 +177,7 @@
 
             <!-- Ringkasan hasil -->
             <div class="to-out">
-              <div class="cards-3" id="to-cards" aria-live="polite"></div>
-              <div id="to-banner" aria-live="polite"></div>
+              <div id="to-summary" class="summary-band" aria-live="polite"></div>
               <div id="to-timeline" class="timeline"></div>
               <div class="block chart-block">
                 <h2 class="block-title"><span class="dot"></span>Kumulatif Pembayaran</h2>
@@ -196,7 +196,7 @@
   </div>
 
   <script src="config.js"></script>
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=8"></script>
 </body>
 
 </html>

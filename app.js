@@ -304,14 +304,14 @@ function setCalc(c) {
 }
 
 // Pita ringkasan: angka utama di kiri, statistik pendukung di kanan
-function summaryHtml(label, big, words, stats, msg) {
+function summaryHtml(label, big, words, stats, msg, ok) {
   return `<div class="sb-main">
       <p class="sb-label">${label}</p>
       <p class="sb-big num">${big}</p>
       ${words ? `<p class="sb-words">${words}</p>` : ''}
     </div>
     ${stats.length ? `<div class="sb-stats">${stats.map(s => `<div class="sb-stat"><p>${s[0]}</p><b class="num">${s[1]}</b><small>${s[2] || ''}</small></div>`).join('')}</div>` : ''}
-    ${msg ? `<div class="sb-msg">${ICON_INFO}<span>${msg}</span></div>` : ''}`;
+    ${msg ? `<div class="sb-msg${ok ? ' ok' : ''}">${ok ? ICON_CHECK : ICON_INFO}<span>${msg}</span></div>` : ''}`;
 }
 // Garis waktu angsuran: batang proporsional per tahap + kartu tiap tahap
 function timelineHtml(sim) {
@@ -455,7 +455,7 @@ function buildOldSchedule(principal) {
   const rate = parseDec($('to-oldRate').value);
   const months = Math.max(1, parseNum($('to-oldTerm').value) || 1);
   const a = amortizeSingle(oldP, rate, months);
-  $('to-oldPmtCalc').textContent = fmtMoney(a.pmt) + ' /bln';
+  $('to-oldPmtCalc').innerHTML = fmtMoney(a.pmt) + '<small> /bln</small>';
   const custom = to.oldPmtCustom ? parseNum($('to-customPmt').value) : 0;
   const pmt = custom > 0 ? custom : a.pmt;
   return {
@@ -492,57 +492,39 @@ function calcTakeOver() {
   $('to-principalWords').textContent = principal > 0 ? '≈ ' + terbilang(principal) + ' rupiah' : '';
   updateFeeHint(principal);
   const tl = $('to-timeline');
-  if (principal <= 0 || !to.steps.length) { $('to-cards').innerHTML = ''; $('to-banner').innerHTML = ''; tl.innerHTML = ''; tl.hidden = true; return; }
+  if (principal <= 0 || !to.steps.length) { $('to-summary').innerHTML = ''; $('to-summary').hidden = true; tl.innerHTML = ''; tl.hidden = true; return; }
   const sim = simulateFull(principal, fillPayments(principal, to.steps));
   tl.innerHTML = timelineHtml(sim); tl.hidden = false;
   const t = computeTakeover(principal, sim);
-  renderToCards(sim, t);
-  renderToBanner(t);
+  renderToSummary(sim, t);
   renderToChart(t);
 }
-function renderToCards(sim, t) {
+// Pita ringkasan take over (format sama dengan KPR New)
+function renderToSummary(sim, t) {
   const first = sim.stepSummaries[0].payment, multi = sim.stepSummaries.length > 1;
   const sel = t.oldPmt - first;          // > 0 → angsuran turun
-  const same = Math.abs(sel) < 1;
-  const hemat = t.efisiensi >= 0;
-  const amt = (v, unit) => `<span class="amt num">${fmtMoney(v)}</span>${unit ? `<span class="unit">${unit}</span>` : ''}`;
-  $('to-cards').innerHTML = `
-    <div class="card hero-card">
-      <div>
-        <p>Angsuran Take Over${multi ? ' · Tahap 1' : ''}</p>
-        <h3>${amt(first, '/bln')}</h3>
-      </div>
-      <div class="hero-side">
-        <p>Angsuran sebelumnya</p>
-        <b>${amt(t.oldPmt, '/bln')}</b>
-      </div>
-    </div>
-    <div class="card">
-      <p class="card-top">Perubahan Angsuran${same ? '' : `<span class="chip ${sel > 0 ? 'up' : 'down'}">${sel > 0 ? 'Turun' : 'Naik'}</span>`}</p>
-      <h3 class="${same ? '' : (sel > 0 ? 'up' : 'down')}">${same ? '<span class="amt">Sama</span>' : amt(Math.abs(sel), '/bln')}</h3>
-      <p class="num">${fmtMoney(t.oldPmt)} → ${fmtMoney(first)}</p>
-    </div>
-    <div class="card">
-      <p class="card-top">Selisih Total Dibayar<span class="chip ${hemat ? 'up' : 'down'}">${hemat ? 'Hemat' : 'Lebih'}</span></p>
-      <h3 class="${hemat ? 'up' : 'down'}">${amt(Math.abs(t.efisiensi))}</h3>
-      <p>Termasuk biaya take over ${fmtCompact(t.fee)}</p>
-    </div>`;
-}
-function renderToBanner(t) {
-  let msg, cls = '', icon = ICON_CHECK;
+  const same = Math.abs(sel) < 1, hemat = t.efisiensi >= 0;
+  const tone = (good, txt) => `<span class="${good ? 'good' : 'bad'}">${txt}</span>`;
+  const stats = [
+    ['Angsuran Sebelumnya', fmtMoney(t.oldPmt), 'per bulan'],
+    ['Perubahan Angsuran', same ? 'Sama' : tone(sel > 0, (sel > 0 ? '↓ ' : '↑ ') + fmtMoney(Math.abs(sel))), same ? '' : (sel > 0 ? 'Turun per bulan' : 'Naik per bulan')],
+    ['Selisih Total Dibayar', tone(hemat, fmtMoney(Math.abs(t.efisiensi))), (hemat ? 'Hemat' : 'Lebih mahal') + ' · termasuk biaya take over ' + fmtCompact(t.fee)],
+  ];
+  let msg;
   if (t.efisiensi > 0) msg = `<b>Take over lebih menguntungkan</b> — Anda berpotensi menghemat <b>${fmtMoney(t.efisiensi)}</b> dibanding skema sebelumnya.`;
-  else if (t.efisiensi < 0) { cls = ' neutral'; icon = ICON_INFO; msg = `<b>Total pembayaran take over lebih tinggi</b> sebesar <b>${fmtMoney(Math.abs(t.efisiensi))}</b>, namun Anda menikmati bunga awal yang lebih ringan di tahun-tahun pertama.`; }
-  else { cls = ' neutral'; icon = ICON_INFO; msg = 'Total pembayaran skema take over dan skema sebelumnya hampir sama.'; }
-  let bep = '';
+  else if (t.efisiensi < 0) msg = `<b>Total pembayaran take over lebih tinggi</b> sebesar <b>${fmtMoney(Math.abs(t.efisiensi))}</b>, namun Anda menikmati bunga awal yang lebih ringan di tahun-tahun pertama.`;
+  else msg = 'Total pembayaran skema take over dan skema sebelumnya hampir sama.';
   if (t.meets.length) {
     const parts = t.meets.map(mp => {
       const bm = Math.round(mp), after = Math.min(bm + 1, t.horizon);
       const cheaper = t.cumNew[after] < t.cumOld[after];
       return `<b>bulan ke-${bm}</b> (${monthsToText(bm)}) total take over ${cheaper ? 'mulai lebih ringan' : 'kembali lebih tinggi'}`;
     });
-    bep = `<span class="bep">${t.meets.length > 1 ? `Terdapat ${t.meets.length} titik impas — ` : 'Titik impas di '}${parts.join('; kemudian ')}.</span>`;
+    msg += `<span class="bep">${t.meets.length > 1 ? `Terdapat ${t.meets.length} titik impas — ` : 'Titik impas di '}${parts.join('; kemudian ')}.</span>`;
   }
-  $('to-banner').innerHTML = `<div class="banner${cls}">${icon}<div>${msg}${bep}</div></div>`;
+  const el = $('to-summary');
+  el.innerHTML = summaryHtml('Angsuran Take Over' + (multi ? ' · Tahap 1' : ''), fmtMoney(first) + '<small> /bln</small>', '', stats, msg, t.efisiensi > 0);
+  el.hidden = false;
 }
 function downsample(arr, maxN) {
   const n = arr.length;
@@ -634,9 +616,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   // KPR New: slider + kotak angka
   knCtl.income = linkSlider('kn-income', 'kn-income-r', { money: true, onChange: v => { kn.income = v; syncOtherMax(false); scheduleCalc(); } });
   knCtl.other = linkSlider('kn-other', 'kn-other-r', { money: true, max: () => kn.income, onChange: v => { kn.other = v; scheduleCalc(); } });
-  knCtl.price = linkSlider('kn-price', 'kn-price-r', { money: true, onChange: v => { kn.price = v; scheduleCalc(); } });
+  knCtl.price = linkSlider('kn-price', 'kn-price-r', { money: true, onChange: v => { kn.price = Math.min(v, 5000000000); scheduleCalc(); } });
   knCtl.dp = linkSlider('kn-dp', 'kn-dp-r', { onChange: v => { kn.dp = clamp(v, 0, 90); scheduleCalc(); } });
   knCtl.tenor = linkSlider('kn-tenor', 'kn-tenor-r', { onChange: v => { kn.years = v; scheduleCalc(); } });
+  kn.price = clamp(kn.price, 100000000, 5000000000);
   knCtl.income.set(kn.income); knCtl.price.set(kn.price); knCtl.dp.set(kn.dp); knCtl.tenor.set(kn.years);
   kn.other = Math.min(kn.other, kn.income);
   syncOtherMax(false); knCtl.other.set(kn.other);
