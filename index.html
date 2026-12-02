@@ -9,7 +9,7 @@
     content="Simulasi KPR — hitung plafon dari penghasilan atau harga properti, dan bandingkan take over KPR dari bank lain.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script
     src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-annotation/3.0.1/chartjs-plugin-annotation.min.js"></script>
@@ -64,9 +64,6 @@
               </button>
             </div>
 
-            <!-- Ringkasan hasil (pita lebar) -->
-            <div id="kn-summary" class="summary-band" aria-live="polite"></div>
-
             <!-- Isian dalam bentuk ubin -->
             <div class="knobs">
               <div class="knob" data-calc="income">
@@ -113,8 +110,11 @@
               </div>
             </div>
 
-            <!-- Perjalanan angsuran per periode bunga -->
-            <div id="kn-timeline" class="timeline"></div>
+            <!-- Ringkasan hasil, lalu perjalanan angsuran per periode bunga -->
+            <div class="result-out">
+              <div id="kn-summary" class="summary-band" aria-live="polite"></div>
+              <div id="kn-timeline" class="timeline"></div>
+            </div>
           </div>
 
           <!-- ───────────── TAKE OVER (FLOAT) ───────────── -->
@@ -176,7 +176,7 @@
             </div>
 
             <!-- Ringkasan hasil -->
-            <div class="to-out">
+            <div class="result-out">
               <div id="to-summary" class="summary-band" aria-live="polite"></div>
               <div id="to-timeline" class="timeline"></div>
               <div class="block chart-block">

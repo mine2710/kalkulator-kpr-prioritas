@@ -211,10 +211,10 @@ input::placeholder { color: var(--text-muted); font-weight: 400; font-size: 13px
 .block-title .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gold-500); box-shadow: var(--glow); }
 .chart-box { position: relative; height: 300px; }
 
-/* ── Take over: hasil di bawah isian ── */
-.to-out { display: flex; flex-direction: column; gap: 24px; margin-top: 24px; }
-.to-out .summary-band { margin: 0; }
-.to-out .timeline { margin-top: 0; }
+/* ── Hasil (ringkasan + perjalanan angsuran) di bawah isian ── */
+.result-out { display: flex; flex-direction: column; gap: 24px; margin-top: 24px; }
+.result-out .summary-band { margin: 0; }
+.result-out .timeline { margin-top: 0; }
 
 .note { margin: 24px 0 0; font-size: 12px; color: var(--text-on-light); }
 
