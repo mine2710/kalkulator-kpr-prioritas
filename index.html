@@ -81,20 +81,14 @@
               <div class="knob" data-calc="price" hidden>
                 <div class="knob-head"><label for="kn-price">Harga properti</label></div>
                 <div class="money-input full"><span>Rp</span><input type="text" id="kn-price" inputmode="numeric" autocomplete="off"></div>
-                <input type="range" class="slider" id="kn-price-r" min="100000000" max="5000000000" step="10000000" aria-label="Geser harga properti">
-                <div class="range-ends"><span>100 jt</span><span>5 M</span></div>
+                <input type="range" class="slider" id="kn-price-r" min="100000000" max="150000000000" step="10000000" aria-label="Geser harga properti">
+                <div class="range-ends"><span>100 jt</span><span>150 M</span></div>
               </div>
               <div class="knob" data-calc="price" hidden>
                 <div class="knob-head"><label for="kn-dp">Uang muka</label><span id="kn-dp-amount" class="gold">—</span></div>
                 <div class="unit-input full"><input type="text" id="kn-dp" inputmode="numeric" autocomplete="off"><span>%</span></div>
                 <input type="range" class="slider" id="kn-dp-r" min="0" max="90" step="1" aria-label="Geser persentase uang muka">
                 <div class="range-ends"><span>0%</span><span>90%</span></div>
-              </div>
-              <div class="knob">
-                <div class="knob-head"><label for="kn-tenor">Jangka waktu</label></div>
-                <div class="unit-input full"><input type="text" id="kn-tenor" inputmode="numeric" autocomplete="off"><span>Tahun</span></div>
-                <input type="range" class="slider" id="kn-tenor-r" min="1" max="25" step="1" aria-label="Geser jangka waktu dalam tahun">
-                <div class="range-ends"><span id="kn-tenor-min">1 thn</span><span id="kn-tenor-max">25 thn</span></div>
               </div>
               <div class="knob">
                 <div class="knob-head"><label for="kn-tier">Kategori program (Tier)</label></div>
@@ -107,6 +101,12 @@
               <div class="knob knob-wide">
                 <div class="knob-head"><label for="kn-program">Program suku bunga</label></div>
                 <div class="select-wrap"><select id="kn-program"><option value="">Memuat program…</option></select></div>
+              </div>
+              <div class="knob">
+                <div class="knob-head"><label for="kn-tenor">Jangka waktu (mengikuti program)</label></div>
+                <div class="unit-input full"><input type="text" id="kn-tenor" inputmode="numeric" autocomplete="off"><span>Tahun</span></div>
+                <input type="range" class="slider" id="kn-tenor-r" min="1" max="25" step="1" aria-label="Geser jangka waktu dalam tahun">
+                <div class="range-ends"><span id="kn-tenor-min">1 thn</span><span id="kn-tenor-max">25 thn</span></div>
               </div>
             </div>
 
@@ -157,7 +157,7 @@
                 <div class="select-wrap"><select id="to-program"><option value="">Memuat program…</option></select></div>
               </div>
               <div class="knob">
-                <div class="knob-head"><label for="to-tenor">Jangka waktu</label></div>
+                <div class="knob-head"><label for="to-tenor">Jangka waktu (mengikuti program)</label></div>
                 <div class="unit-input full"><input type="text" id="to-tenor" inputmode="numeric" autocomplete="off"><span>Tahun</span></div>
                 <input type="range" class="slider" id="to-tenor-r" min="1" max="25" step="1" aria-label="Geser jangka waktu take over dalam tahun">
                 <div class="range-ends"><span id="to-tenor-min">1 thn</span><span id="to-tenor-max">25 thn</span></div>

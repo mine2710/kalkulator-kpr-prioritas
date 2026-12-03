@@ -616,10 +616,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   // KPR New: slider + kotak angka
   knCtl.income = linkSlider('kn-income', 'kn-income-r', { money: true, onChange: v => { kn.income = v; syncOtherMax(false); scheduleCalc(); } });
   knCtl.other = linkSlider('kn-other', 'kn-other-r', { money: true, max: () => kn.income, onChange: v => { kn.other = v; scheduleCalc(); } });
-  knCtl.price = linkSlider('kn-price', 'kn-price-r', { money: true, onChange: v => { kn.price = Math.min(v, 5000000000); scheduleCalc(); } });
+  knCtl.price = linkSlider('kn-price', 'kn-price-r', { money: true, onChange: v => { kn.price = Math.min(v, 150000000000); scheduleCalc(); } });
   knCtl.dp = linkSlider('kn-dp', 'kn-dp-r', { onChange: v => { kn.dp = clamp(v, 0, 90); scheduleCalc(); } });
   knCtl.tenor = linkSlider('kn-tenor', 'kn-tenor-r', { onChange: v => { kn.years = v; scheduleCalc(); } });
-  kn.price = clamp(kn.price, 100000000, 5000000000);
+  kn.price = clamp(kn.price, 100000000, 150000000000);
   knCtl.income.set(kn.income); knCtl.price.set(kn.price); knCtl.dp.set(kn.dp); knCtl.tenor.set(kn.years);
   kn.other = Math.min(kn.other, kn.income);
   syncOtherMax(false); knCtl.other.set(kn.other);
