@@ -287,13 +287,6 @@ function knSyncTenorRange() {
   $('kn-tenor-max').textContent = maxY + ' thn';
 }
 // batas maksimal "Cicilan lain" = penghasilan per bulan
-function syncOtherMax(commit) {
-  const r = $('kn-other-r');
-  r.max = Math.max(0, kn.income);
-  $('kn-other-max').textContent = fmtCompact(kn.income).replace('Rp ', '');
-  if (commit && kn.other > kn.income) { kn.other = kn.income; knCtl.other.set(kn.other); }
-  else paintSlider(r);
-}
 function setCalc(c) {
   kn.calc = c === 'price' ? 'price' : 'income';
   ['income', 'price'].forEach(k => {
@@ -345,7 +338,7 @@ function calcKprNew() {
   const baseSteps = buildProgramSteps(p, months);
 
   if (kn.calc === 'income') {
-    const dbr = dbrRatio(kn.income), other = Math.min(kn.other, kn.income);
+    const dbr = dbrRatio(kn.income), other = kn.other;
     if (kn.income <= 0) { show(summaryHtml('Maksimum Plafon Kredit', '—', 'Isi penghasilan per bulan untuk melihat plafon maksimum.', [])); return; }
     const maxAng = kn.income * dbr - other;
     if (maxAng <= 0) {
@@ -614,18 +607,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   const savedTo = restoreState();
 
   // KPR New: slider + kotak angka
-  knCtl.income = linkSlider('kn-income', 'kn-income-r', { money: true, onChange: v => { kn.income = v; syncOtherMax(false); scheduleCalc(); } });
-  knCtl.other = linkSlider('kn-other', 'kn-other-r', { money: true, max: () => kn.income, onChange: v => { kn.other = v; scheduleCalc(); } });
+  knCtl.income = linkSlider('kn-income', 'kn-income-r', { money: true, onChange: v => { kn.income = v; scheduleCalc(); } });
+  knCtl.other = linkSlider('kn-other', 'kn-other-r', { money: true, onChange: v => { kn.other = v; scheduleCalc(); } });
   knCtl.price = linkSlider('kn-price', 'kn-price-r', { money: true, onChange: v => { kn.price = Math.min(v, 150000000000); scheduleCalc(); } });
   knCtl.dp = linkSlider('kn-dp', 'kn-dp-r', { onChange: v => { kn.dp = clamp(v, 0, 90); scheduleCalc(); } });
   knCtl.tenor = linkSlider('kn-tenor', 'kn-tenor-r', { onChange: v => { kn.years = v; scheduleCalc(); } });
   kn.price = clamp(kn.price, 100000000, 150000000000);
   knCtl.income.set(kn.income); knCtl.price.set(kn.price); knCtl.dp.set(kn.dp); knCtl.tenor.set(kn.years);
-  kn.other = Math.min(kn.other, kn.income);
-  syncOtherMax(false); knCtl.other.set(kn.other);
-  // komit batas cicilan lain setelah penghasilan selesai diubah
-  $('kn-income').addEventListener('blur', () => { syncOtherMax(true); scheduleCalc(); });
-  $('kn-income-r').addEventListener('change', () => { syncOtherMax(true); scheduleCalc(); });
+  kn.other = clamp(kn.other, 0, 10000000000);
+  knCtl.other.set(kn.other);
   $('kn-tier').addEventListener('change', e => { kn.tier = e.target.value; populateKnPrograms(); scheduleCalc(); });
   $('kn-program').addEventListener('change', e => { kn.program = e.target.value; knSyncTenorRange(); scheduleCalc(); });
   setCalc(kn.calc);
